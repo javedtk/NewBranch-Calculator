@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hisab Kitab</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Hisab Kitab","short_name":"HisabKitab","start_url":".","display":"standalone","background_color":"%23ffffff","theme_color":"%232563eb","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/2991/2991148.png","sizes":"512x512","type":"image/png"}]}'>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f1f5f9;color:#1e293b;padding:1rem;max-width:1200px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem}
+h1{font-size:1.5rem}
+h2{font-size:1.1rem;margin-bottom:.8rem;color:#2563eb}
+.card{background:#fff;border-radius:12px;padding:1rem;margin-bottom:1rem;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+input,button,select{width:100%;padding:.7rem;margin-bottom:.6rem;border-radius:8px;border:1px solid #cbd5e1;font-size:1rem}
+button{background:#2563eb;color:#fff;border:none;cursor:pointer;font-weight:600}
+button:hover{background:#1d4ed8}
+#installBtn{width:auto;padding:.6rem 1.2rem;background:#16a34a;font-size:.95rem}
+#installBtn:hover{background:#15803d}
+.calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.calc-grid button{margin:0;padding:.9rem}
+.calc-grid .clear{background:#dc2626}
+.calc-grid .op{background:#64748b}
+#calcDisplay{text-align:right;font-size:1.4rem;font-weight:bold;background:#f8fafc}
+.tx-item,.mistari-item{background:#f8fafc;border-left:4px solid #2563eb;padding:.7rem;margin-bottom:.6rem;border-radius:6px;font-size:.9rem;position:relative}
+.tx-item .del,.mistari-item .del{float:right;background:#dc2626;width:auto;padding:.2rem .6rem;font-size:.8rem;margin:0}
+.small{color:#64748b;font-size:.8rem}
+#toast{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:.7rem 1.2rem;border-radius:8px;display:none;z-index:99}
+.export-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.search-box{margin-bottom:.6rem}
+/* Install Modal */
+#installModal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:100;padding:1rem}
+#installModal .modal-box{background:#fff;border-radius:16px;padding:1.5rem;max-width:400px;width:100%}
+#installModal h3{color:#2563eb;margin-bottom:1rem}
+#installModal ol{margin-left:1.2rem;margin-bottom:1rem;line-height:1.8}
+#installModal button{background:#dc2626}
+@media(min-width:700px){main{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.card{margin-bottom:0}}
+</style>
+</head>
+<body>
+<header>
+<h1>📒 Hisab Kitab</h1>
+<button id="installBtn">⬇️ Install App</button>
+</header>
+
+<main>
+<section class="card">
+<h2>➕ Naya Balance Add Karein</h2>
+<form id="balanceForm">
+<input type="text" id="desc" placeholder="Description likhein" required>
+<input type="text" id="mistari" placeholder="Mistari ka naam" required>
+<input type="tel" id="phone" placeholder="Mistari ka mobile number (10 digit)" required pattern="[0-9]{10}">
+<input type="number" id="amount" placeholder="Amount (₹)" required step="0.01">
+<select id="type">
+<option value="credit">Credit (Balance diya)</option>
+<option value="debit">Debit (Payment liya)</option>
+</select>
+<button type="submit">Add Balance</button>
+</form>
+</section>
+
+<section class="card">
+<h2>🧮 Calculator</h2>
+<input type="text" id="calcDisplay" readonly placeholder="0">
+<div class="calc-grid">
+<button data-c="7">7</button><button data-c="8">8</button><button data-c="9">9</button><button data-c="/" class="op">÷</button>
+<button data-c="4">4</button><button data-c="5">5</button><button data-c="6">6</button><button data-c="*" class="op">×</button>
+<button data-c="1">1</button><button data-c="2">2</button><button data-c="3">3</button><button data-c="-" class="op">−</button>
+<button data-c="0">0</button><button data-c=".">.</button><button data-c="=" class="op">=</button><button data-c="+" class="op">+</button>
+<button data-c="C" class="clear" style="grid-column:span 4">Clear</button>
+</div>
+</section>
+
+<section class="card">
+<h2>📤 Export</h2>
+<div class="export-row">
+<button id="pdfBtn">📄 PDF</button>
+<button id="excelBtn">📊 Excel</button>
+</div>
+</section>
+
+<section class="card">
+<h2>👥 Mistari Details</h2>
+<input type="text" id="searchMistari" class="search-box" placeholder="🔍 Mistari search karein...">
+<div id="mistariList"></div>
+</section>
+
+<section class="card">
+<h2>📋 Transaction History</h2>
+<input type="text" id="searchTx" class="search-box" placeholder="🔍 Transaction search karein...">
+<div id="txList"></div>
+<p id="totalBalance" style="margin-top:.8rem;font-size:1.1rem"><strong>Total Balance: ₹0</strong></p>
+</section>
+</main>
+
+<!-- Install Guide Modal -->
+<div id="installModal">
+<div class="modal-box">
+<h3>📲 App Install Karne Ka Tarika</h3>
+<ol>
+<li>App ko <strong>HTTPS URL</strong> par kholo (file:// se install nahi hota)</li>
+<li>Sabse aasan: <strong>Netlify Drop</strong> par file drag-drop karo → live URL milegi</li>
+<li>Chrome mein URL kholo → 3-dot menu (⋮) → <strong>"Install app"</strong> ya <strong>"Add to Home screen"</strong></li>
+<li>Bas! App home screen par aa jayegi</li>
+</ol>
+<p class="small" style="margin-bottom:1rem">💡 File:// se kholne par bhi app poori tarah kaam karti hai — sirf home screen icon nahi banta.</p>
+<button onclick="document.getElementById('installModal').style.display='none'">Band Karein</button>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ================= INDEXEDDB =================
+let db;
+const DB_NAME='HisabKitabDB', DB_VERSION=1;
+
+function openDB(){
+return new Promise((res,rej)=>{
+const req=indexedDB.open(DB_NAME,DB_VERSION);
+req.onupgradeneeded=e=>{
+db=e.target.result;
+if(!db.objectStoreNames.contains('transactions'))db.createObjectStore('transactions',{keyPath:'id',autoIncrement:true});
+if(!db.objectStoreNames.contains('mistari'))db.createObjectStore('mistari',{keyPath:'id',autoIncrement:true});
+};
+req.onsuccess=e=>{db=e.target.result;res(db)};
+req.onerror=e=>rej(e);
+});
+}
+function addRecord(store,data){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const req=tx.objectStore(store).add(data);req.onsuccess=()=>res(req.result);req.onerror=e=>rej(e)})}
+function putRecord(store,data){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const req=tx.objectStore(store).put(data);req.onsuccess=()=>res(req.result);req.onerror=e=>rej(e)})}
+function getAll(store){return new Promise((res,rej)=>{const tx=db.transaction(store,'readonly');const req=tx.objectStore(store).getAll();req.onsuccess=()=>res(req.result);req.onerror=e=>rej(e)})}
+function deleteRecord(store,id){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const req=tx.objectStore(store).delete(id);req.onsuccess=()=>res();req.onerror=e=>rej(e)})}
+
+async function requestPersist(){if(navigator.storage&&navigator.storage.persist){await navigator.storage.persist()}}
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
+
+// ================= FORM =================
+document.getElementById('balanceForm').addEventListener('submit',async e=>{
+e.preventDefault();
+const desc=document.getElementById('desc').value.trim();
+const mistari=document.getElementById('mistari').value.trim();
+const phone=document.getElementById('phone').value.trim();
+const amount=parseFloat(document.getElementById('amount').value);
+const type=document.getElementById('type').value;
+if(!desc||!mistari||!phone||isNaN(amount))return toast('Sab fields bharein');
+const now=new Date();
+const dateStr=now.toLocaleDateString('en-IN')+' '+now.toLocaleTimeString('en-IN');
+await addRecord('transactions',{desc,mistari,phone,amount,type,date:dateStr,timestamp:now.getTime()});
+const allM=await getAll('mistari');
+const existing=allM.find(m=>m.phone===phone);
+if(!existing){await addRecord('mistari',{name:mistari,phone,firstVisit:dateStr,lastVisit:dateStr,visits:1})}
+else{existing.visits=(existing.visits||1)+1;existing.lastVisit=dateStr;await putRecord('mistari',existing)}
+toast('✅ Balance add ho gaya!');
+sendNotification(mistari,phone,amount,desc,dateStr,type);
+e.target.reset();
+renderAll();
+});
+
+// ================= WHATSAPP + SMS =================
+function sendNotification(name,phone,amount,desc,date,type){
+const typeLabel=type==='credit'?'Credit (Diya)':'Debit (Liya)';
+const msg=encodeURIComponent(`Namaste ${name},\n\nAapka balance update:\n💰 Amount: ₹${amount}\n📝 Type: ${typeLabel}\n📄 Description: ${desc}\n📅 Date: ${date}\n\n— Hisab Kitab`);
+if(confirm(`WhatsApp par ${name} (${phone}) ko message bhejna hai?`)){window.open(`https://wa.me/91${phone}?text=${msg}`,'_blank')}
+if(confirm(`SMS bhi bhejna hai? (Sirf mobile par kaam karega)`)){window.location.href=`sms:+91${phone}?body=${msg}`}
+}
+
+// ================= CALCULATOR =================
+const display=document.getElementById('calcDisplay');
+document.querySelectorAll('.calc-grid button').forEach(btn=>{
+btn.addEventListener('click',()=>{
+const val=btn.dataset.c;
+if(val==='C'){display.value='';return}
+if(val==='='){try{display.value=eval(display.value)||''}catch{display.value='Error'}return}
+display.value+=val;
+});
+});
+
+// ================= RENDER =================
+async function renderAll(){
+const txs=(await getAll('transactions')).reverse();
+const txDiv=document.getElementById('txList');
+const searchTx=(document.getElementById('searchTx').value||'').toLowerCase();
+txDiv.innerHTML='';
+let total=0;
+txs.forEach(t=>{
+if(searchTx&&!(t.mistari.toLowerCase().includes(searchTx)||t.desc.toLowerCase().includes(searchTx)))return;
+total+=(t.type==='debit'?-t.amount:t.amount);
+const div=document.createElement('div');
+div.className='tx-item';
+div.innerHTML=`<strong>${t.mistari}</strong> — ₹${t.amount} <span class="small">(${t.type==='credit'?'Credit':'Debit'})</span><button class="del" onclick="delTx(${t.id})">Delete</button><div>${t.desc}</div><div class="small">📅 ${t.date} • 📞 ${t.phone}</div>`;
+txDiv.appendChild(div);
+});
+document.getElementById('totalBalance').innerHTML=`<strong>Total Balance: ₹${total.toFixed(2)}</strong>`;
+const mistaris=await getAll('mistari');
+const mDiv=document.getElementById('mistariList');
+const searchM=(document.getElementById('searchMistari').value||'').toLowerCase();
+mDiv.innerHTML='';
+mistaris.forEach(m=>{
+if(searchM&&!(m.name.toLowerCase().includes(searchM)||m.phone.includes(searchM)))return;
+const div=document.createElement('div');
+div.className='mistari-item';
+div.innerHTML=`<strong>${m.name}</strong> — 📞 ${m.phone}<button class="del" onclick="delMistari(${m.id})">Delete</button><div class="small">Pehli visit: ${m.firstVisit} • Last visit: ${m.lastVisit||'-'} • Total visits: ${m.visits}</div>`;
+mDiv.appendChild(div);
+});
+}
+
+document.getElementById('searchTx').addEventListener('input',renderAll);
+document.getElementById('searchMistari').addEventListener('input',renderAll);
+
+window.delTx=async id=>{if(confirm('Yeh transaction delete karein?')){await deleteRecord('transactions',id);renderAll();toast('🗑️ Deleted')}};
+window.delMistari=async id=>{if(confirm('Yeh mistari delete karein?')){await deleteRecord('mistari',id);renderAll();toast('🗑️ Deleted')}};
+
+// ================= PDF =================
+document.getElementById('pdfBtn').addEventListener('click',async()=>{
+const txs=await getAll('transactions');
+const {jsPDF}=window.jspdf;
+const doc=new jsPDF();
+doc.setFontSize(16);doc.text('Hisab Kitab Report',14,20);doc.setFontSize(10);
+let y=30;
+doc.text('Date',14,y);doc.text('Mistari',55,y);doc.text('Desc',90,y);doc.text('Type',145,y);doc.text('Amount',175,y);
+y+=6;
+txs.forEach(t=>{if(y>280){doc.addPage();y=20}doc.text(t.date.substring(0,18),14,y);doc.text(t.mistari.substring(0,18),55,y);doc.text(t.desc.substring(0,25),90,y);doc.text(t.type,145,y);doc.text('Rs '+t.amount,175,y);y+=6});
+doc.save('hisab-kitab.pdf');
+});
+
+// ================= EXCEL =================
+document.getElementById('excelBtn').addEventListener('click',async()=>{
+const txs=await getAll('transactions');
+const data=txs.map(t=>({Date:t.date,Mistari:t.mistari,Phone:t.phone,Description:t.desc,Type:t.type,Amount:t.amount}));
+const ws=XLSX.utils.json_to_sheet(data);
+const wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,ws,'Hisab');
+XLSX.writeFile(wb,'hisab-kitab.xlsx');
+});
+
+// ================= INSTALL BUTTON LOGIC =================
+let deferredPrompt=null;
+
+// Chrome ka install prompt capture karo
+window.addEventListener('beforeinstallprompt',e=>{
+e.preventDefault();
+deferredPrompt=e;
+document.getElementById('installBtn').textContent='⬇️ Install App';
+});
+
+// Install button click
+document.getElementById('installBtn').addEventListener('click',async()=>{
+// Check 1: App already installed?
+if(window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone){
+toast('✅ App pehle se install hai!');
+return;
+}
+// Check 2: file:// protocol?
+if(location.protocol==='file:'){
+document.getElementById('installModal').style.display='flex';
+return;
+}
+// Check 3: Install prompt available?
+if(deferredPrompt){
+deferredPrompt.prompt();
+const {outcome}=await deferredPrompt.userChoice;
+if(outcome==='accepted'){toast('✅ App install ho gayi!')}
+else{toast('❌ Install cancel kiya')}
+deferredPrompt=null;
+return;
+}
+// Check 4: iOS Safari manual instructions
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)){
+document.getElementById('installModal').style.display='flex';
+return;
+}
+// Fallback: guide dikhao
+document.getElementById('installModal').style.display='flex';
+});
+
+// Modal ke bahar click karne par band
+document.getElementById('installModal').addEventListener('click',e=>{
+if(e.target.id==='installModal')e.target.style.display='none';
+});
+
+// ================= INIT =================
+openDB().then(()=>{requestPersist();renderAll()});
+</script>
+</body>
+</html>
